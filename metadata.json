@@ -1,0 +1,6 @@
+{
+  "name": "ScholarConnect",
+  "description": "Your Future. Your Scholarship. One Platform. Discover scholarships you qualify for, organize documents, and track applications in one place.",
+  "requestFramePermissions": [],
+  "majorCapabilities": ["MAJOR_CAPABILITY_SERVER_SIDE_GEMINI_API"]
+}

@@ -1,0 +1,249 @@
+{
+  "entities": {
+    "UserPrivateProfile": {
+      "title": "User Private Profile",
+      "description": "Authenticated student's private profile summary and preferences synced to Firestore.",
+      "type": "object",
+      "properties": {
+        "uid": {
+          "type": "string",
+          "description": "Firebase Auth UID of the owner.",
+          "minLength": 1,
+          "maxLength": 128,
+          "pattern": "^[a-zA-Z0-9_\\-]+$"
+        },
+        "email": {
+          "type": "string",
+          "format": "email",
+          "description": "Verified account email address.",
+          "maxLength": 160
+        },
+        "fullName": {
+          "type": "string",
+          "description": "Student full name.",
+          "minLength": 1,
+          "maxLength": 120
+        },
+        "state": {
+          "type": "string",
+          "description": "Home state or union territory.",
+          "maxLength": 80
+        },
+        "educationLevel": {
+          "type": "string",
+          "description": "Current academic level.",
+          "maxLength": 80
+        },
+        "course": {
+          "type": "string",
+          "description": "Current degree or course.",
+          "maxLength": 120
+        },
+        "completionPercentage": {
+          "type": "integer",
+          "description": "Profile completion score from 0 to 100."
+        },
+        "preferredLanguage": {
+          "type": "string",
+          "enum": ["en", "kn"],
+          "description": "Preferred UI and ScholarBot language."
+        },
+        "createdAt": {
+          "type": "string",
+          "format": "date-time",
+          "description": "Server creation timestamp."
+        },
+        "updatedAt": {
+          "type": "string",
+          "format": "date-time",
+          "description": "Server update timestamp."
+        }
+      },
+      "required": [
+        "uid",
+        "email",
+        "fullName",
+        "state",
+        "educationLevel",
+        "course",
+        "completionPercentage",
+        "preferredLanguage",
+        "createdAt",
+        "updatedAt"
+      ]
+    },
+    "FirestoreSavedScholarship": {
+      "title": "Saved Scholarship Record",
+      "description": "Student's bookmarked scholarship and personal application preparation status stored in Firestore.",
+      "type": "object",
+      "properties": {
+        "uid": {
+          "type": "string",
+          "description": "Firebase Auth UID of the owner.",
+          "minLength": 1,
+          "maxLength": 128,
+          "pattern": "^[a-zA-Z0-9_\\-]+$"
+        },
+        "scholarshipId": {
+          "type": "integer",
+          "description": "Relational scholarship ID."
+        },
+        "slug": {
+          "type": "string",
+          "description": "Scholarship URL slug.",
+          "minLength": 1,
+          "maxLength": 140
+        },
+        "title": {
+          "type": "string",
+          "description": "Scholarship title.",
+          "minLength": 1,
+          "maxLength": 180
+        },
+        "providerName": {
+          "type": "string",
+          "description": "Issuing scholarship organization.",
+          "maxLength": 160
+        },
+        "deadline": {
+          "type": "string",
+          "description": "Application deadline YYYY-MM-DD.",
+          "maxLength": 32
+        },
+        "status": {
+          "type": "string",
+          "enum": ["Saved", "Preparing", "Submitted", "Awarded"],
+          "description": "Student preparation status."
+        },
+        "personalNote": {
+          "type": "string",
+          "description": "Student's personal notes or checklist reminder.",
+          "maxLength": 500
+        },
+        "createdAt": {
+          "type": "string",
+          "format": "date-time",
+          "description": "Server creation timestamp."
+        },
+        "updatedAt": {
+          "type": "string",
+          "format": "date-time",
+          "description": "Server update timestamp."
+        }
+      },
+      "required": [
+        "uid",
+        "scholarshipId",
+        "slug",
+        "title",
+        "providerName",
+        "deadline",
+        "status",
+        "personalNote",
+        "createdAt",
+        "updatedAt"
+      ]
+    },
+    "FocusSessionRecord": {
+      "title": "3D Sanctuary Focus Session",
+      "description": "Study and scholarship application milestone logged in the 3D Scholar Sanctuary.",
+      "type": "object",
+      "properties": {
+        "uid": {
+          "type": "string",
+          "description": "Firebase Auth UID of the owner.",
+          "minLength": 1,
+          "maxLength": 128,
+          "pattern": "^[a-zA-Z0-9_\\-]+$"
+        },
+        "title": {
+          "type": "string",
+          "description": "Study or essay goal title.",
+          "minLength": 1,
+          "maxLength": 140
+        },
+        "moodPreset": {
+          "type": "string",
+          "enum": ["golden_campus", "evening_observatory", "dawn_courtyard"],
+          "description": "Selected 3D lighting mood preset."
+        },
+        "durationMinutes": {
+          "type": "integer",
+          "description": "Target focus duration in minutes."
+        },
+        "scholarshipSlug": {
+          "type": "string",
+          "description": "Optional linked scholarship slug.",
+          "maxLength": 140
+        },
+        "completed": {
+          "type": "boolean",
+          "description": "Whether the focus milestone is completed."
+        },
+        "createdAt": {
+          "type": "string",
+          "format": "date-time",
+          "description": "Server creation timestamp."
+        },
+        "updatedAt": {
+          "type": "string",
+          "format": "date-time",
+          "description": "Server update timestamp."
+        }
+      },
+      "required": [
+        "uid",
+        "title",
+        "moodPreset",
+        "durationMinutes",
+        "scholarshipSlug",
+        "completed",
+        "createdAt",
+        "updatedAt"
+      ]
+    },
+    "AdminUserRecord": {
+      "title": "Admin User Record",
+      "description": "Authorized administrator identity document.",
+      "type": "object",
+      "properties": {
+        "uid": {
+          "type": "string",
+          "description": "Admin Firebase UID.",
+          "minLength": 1,
+          "maxLength": 128,
+          "pattern": "^[a-zA-Z0-9_\\-]+$"
+        },
+        "level": {
+          "type": "string",
+          "enum": ["super_admin", "reviewer"],
+          "description": "Admin authorization level."
+        },
+        "createdAt": {
+          "type": "string",
+          "format": "date-time",
+          "description": "Server creation timestamp."
+        }
+      },
+      "required": ["uid", "level", "createdAt"]
+    }
+  },
+  "firestore": {
+    "/users/{userId}/private/{docId}": {
+      "schema": { "$ref": "#/entities/UserPrivateProfile" },
+      "description": "Private student profile summary isolated per authenticated user."
+    },
+    "/users/{userId}/savedScholarships/{scholarshipKey}": {
+      "schema": { "$ref": "#/entities/FirestoreSavedScholarship" },
+      "description": "User-owned saved scholarship bookmarks and checklist notes."
+    },
+    "/users/{userId}/focusSessions/{sessionId}": {
+      "schema": { "$ref": "#/entities/FocusSessionRecord" },
+      "description": "User-owned 3D Sanctuary focus and essay preparation logs."
+    },
+    "/admins/{adminUid}": {
+      "schema": { "$ref": "#/entities/AdminUserRecord" },
+      "description": "Server-managed administrator role records."
+    }
+  }
+}

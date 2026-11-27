@@ -1,0 +1,200 @@
+rules_version = '2';
+service cloud.firestore {
+  match /databases/{database}/documents {
+
+    // Global default-deny safety net
+    match /{document=**} {
+      allow read, write: if false;
+    }
+
+    // --- Reusable Security Primitives ---
+    function isValidId(id) {
+      return id is string && id.size() >= 1 && id.size() <= 128 && id.matches('^[a-zA-Z0-9_\\-]+$');
+    }
+
+    function incoming() {
+      return request.resource.data;
+    }
+
+    function existing() {
+      return resource.data;
+    }
+
+    function isSignedIn() {
+      return request.auth != null;
+    }
+
+    function isVerifiedUser() {
+      return isSignedIn() && request.auth.token.email_verified == true;
+    }
+
+    function isOwner(userId) {
+      return isSignedIn() && isValidId(userId) && request.auth.uid == userId;
+    }
+
+    function isVerifiedOwner(userId) {
+      return isOwner(userId) && request.auth.token.email_verified == true;
+    }
+
+    function isAdmin() {
+      return isVerifiedUser() && (
+        request.auth.token.email == 'dhanyaangadi126@gmail.com' ||
+        exists(/databases/$(database)/documents/admins/$(request.auth.uid))
+      );
+    }
+
+    // --- Validation Blueprints ---
+    function isValidPrivateProfile(data, userId) {
+      return data.keys().hasAll([
+          'uid', 'email', 'fullName', 'state', 'educationLevel',
+          'course', 'completionPercentage', 'preferredLanguage', 'createdAt', 'updatedAt'
+        ])
+        && data.keys().hasOnly([
+          'uid', 'email', 'fullName', 'state', 'educationLevel',
+          'course', 'completionPercentage', 'preferredLanguage', 'createdAt', 'updatedAt'
+        ])
+        && isValidId(data.uid)
+        && data.uid == userId
+        && data.email is string && data.email.size() >= 3 && data.email.size() <= 160
+        && data.fullName is string && data.fullName.size() >= 1 && data.fullName.size() <= 120
+        && data.state is string && data.state.size() <= 80
+        && data.educationLevel is string && data.educationLevel.size() <= 80
+        && data.course is string && data.course.size() <= 120
+        && data.completionPercentage is int && data.completionPercentage >= 0 && data.completionPercentage <= 100
+        && data.preferredLanguage is string && data.preferredLanguage in ['en', 'kn']
+        && data.createdAt is timestamp
+        && data.updatedAt is timestamp;
+    }
+
+    function isValidSavedScholarship(data, userId) {
+      return data.keys().hasAll([
+          'uid', 'scholarshipId', 'slug', 'title', 'providerName',
+          'deadline', 'status', 'personalNote', 'createdAt', 'updatedAt'
+        ])
+        && data.keys().hasOnly([
+          'uid', 'scholarshipId', 'slug', 'title', 'providerName',
+          'deadline', 'status', 'personalNote', 'createdAt', 'updatedAt'
+        ])
+        && isValidId(data.uid)
+        && data.uid == userId
+        && data.scholarshipId is int && data.scholarshipId >= 1
+        && data.slug is string && data.slug.size() >= 1 && data.slug.size() <= 140
+        && data.title is string && data.title.size() >= 1 && data.title.size() <= 180
+        && data.providerName is string && data.providerName.size() <= 160
+        && data.deadline is string && data.deadline.size() <= 32
+        && data.status is string && data.status in ['Saved', 'Preparing', 'Submitted', 'Awarded']
+        && data.personalNote is string && data.personalNote.size() <= 500
+        && data.createdAt is timestamp
+        && data.updatedAt is timestamp;
+    }
+
+    function isValidFocusSession(data, userId) {
+      return data.keys().hasAll([
+          'uid', 'title', 'moodPreset', 'durationMinutes',
+          'scholarshipSlug', 'completed', 'createdAt', 'updatedAt'
+        ])
+        && data.keys().hasOnly([
+          'uid', 'title', 'moodPreset', 'durationMinutes',
+          'scholarshipSlug', 'completed', 'createdAt', 'updatedAt'
+        ])
+        && isValidId(data.uid)
+        && data.uid == userId
+        && data.title is string && data.title.size() >= 1 && data.title.size() <= 140
+        && data.moodPreset is string && data.moodPreset in ['golden_campus', 'evening_observatory', 'dawn_courtyard']
+        && data.durationMinutes is int && data.durationMinutes >= 1 && data.durationMinutes <= 240
+        && data.scholarshipSlug is string && data.scholarshipSlug.size() <= 140
+        && data.completed is bool
+        && data.createdAt is timestamp
+        && data.updatedAt is timestamp;
+    }
+
+    // Connectivity probe document for startup testConnection()
+    match /test/connection {
+      allow get: if isSignedIn();
+      allow list, create, update, delete: if false;
+    }
+
+    // Server-managed admin records (client writes forbidden)
+    match /admins/{adminUid} {
+      allow get: if isOwner(adminUid) || isAdmin();
+      allow list, create, update, delete: if false;
+    }
+
+    // Isolated Private Profile (Split Collection PII Strategy)
+    match /users/{userId}/private/{docId} {
+      allow get: if isValidId(docId) && docId == 'profile' && (isOwner(userId) || isAdmin());
+      allow list: if false;
+      allow create: if isValidId(docId) && docId == 'profile'
+        && isVerifiedOwner(userId)
+        && isValidPrivateProfile(incoming(), userId)
+        && incoming().createdAt == request.time
+        && incoming().updatedAt == request.time;
+      allow update: if isValidId(docId) && docId == 'profile'
+        && isValidPrivateProfile(incoming(), userId)
+        && (isVerifiedOwner(userId) || isAdmin())
+        && incoming().uid == existing().uid
+        && incoming().createdAt == existing().createdAt
+        && incoming().updatedAt == request.time
+        && incoming().diff(existing()).affectedKeys().hasOnly([
+          'email', 'fullName', 'state', 'educationLevel',
+          'course', 'completionPercentage', 'preferredLanguage', 'updatedAt'
+        ]);
+      allow delete: if isValidId(docId) && docId == 'profile' && (isVerifiedOwner(userId) || isAdmin());
+    }
+
+    // User-owned Saved Scholarships & Checklist Notes
+    match /users/{userId}/savedScholarships/{scholarshipKey} {
+      allow get: if isValidId(scholarshipKey) && (isOwner(userId) || isAdmin());
+      allow list: if isOwner(userId) && resource.data.uid == request.auth.uid;
+      allow create: if isValidId(scholarshipKey)
+        && isVerifiedOwner(userId)
+        && isValidSavedScholarship(incoming(), userId)
+        && incoming().createdAt == request.time
+        && incoming().updatedAt == request.time;
+      allow update: if isValidId(scholarshipKey)
+        && isValidSavedScholarship(incoming(), userId)
+        && (isVerifiedOwner(userId) || isAdmin())
+        && incoming().uid == existing().uid
+        && incoming().scholarshipId == existing().scholarshipId
+        && incoming().createdAt == existing().createdAt
+        && incoming().updatedAt == request.time
+        && (
+          isAdmin()
+          || (
+            existing().status != 'Awarded'
+            && incoming().diff(existing()).affectedKeys().hasOnly([
+              'status', 'personalNote', 'deadline', 'updatedAt'
+            ])
+          )
+        );
+      allow delete: if isValidId(scholarshipKey) && (isVerifiedOwner(userId) || isAdmin());
+    }
+
+    // User-owned 3D Sanctuary Focus Sessions
+    match /users/{userId}/focusSessions/{sessionId} {
+      allow get: if isValidId(sessionId) && (isOwner(userId) || isAdmin());
+      allow list: if isOwner(userId) && resource.data.uid == request.auth.uid;
+      allow create: if isValidId(sessionId)
+        && isVerifiedOwner(userId)
+        && isValidFocusSession(incoming(), userId)
+        && incoming().createdAt == request.time
+        && incoming().updatedAt == request.time;
+      allow update: if isValidId(sessionId)
+        && isValidFocusSession(incoming(), userId)
+        && (isVerifiedOwner(userId) || isAdmin())
+        && incoming().uid == existing().uid
+        && incoming().createdAt == existing().createdAt
+        && incoming().updatedAt == request.time
+        && (
+          isAdmin()
+          || (
+            existing().completed == false
+            && incoming().diff(existing()).affectedKeys().hasOnly([
+              'title', 'moodPreset', 'durationMinutes', 'scholarshipSlug', 'completed', 'updatedAt'
+            ])
+          )
+        );
+      allow delete: if isValidId(sessionId) && (isVerifiedOwner(userId) || isAdmin());
+    }
+  }
+}
